@@ -27,8 +27,9 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('dim_customer')
-              field: customer_id
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
       - name: amount
         tests:
           - not_null
@@ -41,8 +42,9 @@ models:
           - unique
           - not_null
           - relationships:
-              to: ref('dim_customer')
-              field: customer_id
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
       - name: credit_score
         tests:
           - not_null
@@ -50,7 +52,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['Excellent', 'Very Good', 'Good', 'Fair', 'Poor']
+              arguments:
+                values: ['Excellent', 'Very Good', 'Good', 'Fair', 'Poor']
 
   - name: customer_360
     description: "Internal analytical Customer 360 table with risk scoring (contains PII; restricted from BI)."
@@ -70,7 +73,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
+              arguments:
+                values: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
 
   - name: v_customer_360_masked
     description: "PII-masked Customer 360 view exposed to bi_readonly for Metabase dashboards."
@@ -83,7 +87,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
+              arguments:
+                values: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
 
   - name: v_customer_risk_summary
     description: "Aggregated KPI summary by risk category."

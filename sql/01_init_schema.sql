@@ -5,11 +5,12 @@
 -- =============================================================================
 CREATE SCHEMA IF NOT EXISTS staging;
 CREATE SCHEMA IF NOT EXISTS staging_quarantine;
+CREATE SCHEMA IF NOT EXISTS dbt_staging;
 CREATE SCHEMA IF NOT EXISTS warehouse;
 CREATE SCHEMA IF NOT EXISTS analytics;
 CREATE SCHEMA IF NOT EXISTS snapshots;
 
-SET search_path TO staging, staging_quarantine, warehouse, analytics, snapshots, public;
+SET search_path TO staging, staging_quarantine, dbt_staging, warehouse, analytics, snapshots, public;
 
 -- =============================================================================
 -- Staging Raw Tables (Populated by Spark Ingestion - VARCHAR keys match generator)
@@ -128,9 +129,10 @@ GRANT SELECT ON ALL TABLES IN SCHEMA staging, staging_quarantine TO dbt_runner;
 ALTER DEFAULT PRIVILEGES FOR ROLE etl_writer IN SCHEMA staging GRANT SELECT ON TABLES TO dbt_runner;
 ALTER DEFAULT PRIVILEGES FOR ROLE etl_writer IN SCHEMA staging_quarantine GRANT SELECT ON TABLES TO dbt_runner;
 
-GRANT ALL PRIVILEGES ON SCHEMA warehouse, analytics, snapshots TO dbt_runner;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA warehouse, analytics, snapshots TO dbt_runner;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA warehouse, analytics, snapshots TO dbt_runner;
+GRANT ALL PRIVILEGES ON SCHEMA dbt_staging, warehouse, analytics, snapshots TO dbt_runner;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA dbt_staging, warehouse, analytics, snapshots TO dbt_runner;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA dbt_staging, warehouse, analytics, snapshots TO dbt_runner;
+ALTER DEFAULT PRIVILEGES IN SCHEMA dbt_staging GRANT ALL ON TABLES TO dbt_runner;
 ALTER DEFAULT PRIVILEGES IN SCHEMA warehouse GRANT ALL ON TABLES TO dbt_runner;
 ALTER DEFAULT PRIVILEGES IN SCHEMA analytics GRANT ALL ON TABLES TO dbt_runner;
 ALTER DEFAULT PRIVILEGES IN SCHEMA snapshots GRANT ALL ON TABLES TO dbt_runner;

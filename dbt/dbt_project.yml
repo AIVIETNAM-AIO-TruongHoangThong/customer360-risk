@@ -18,7 +18,7 @@ clean-targets:
 models:
   customer360:
     staging:
-      +schema: staging
+      +schema: dbt_staging
       +materialized: view
     warehouse:
       +schema: warehouse
