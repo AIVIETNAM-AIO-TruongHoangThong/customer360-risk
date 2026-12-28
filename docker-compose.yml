@@ -59,8 +59,8 @@ services:
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
       - /var/run/docker.sock:/var/run/docker.sock
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"
     command: webserver
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
@@ -126,8 +126,8 @@ services:
       MB_DB_USER: postgres
       MB_DB_PASS: postgres
       MB_DB_HOST: postgres
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     volumes:
       - metabase_data:/metabase-data
     networks:

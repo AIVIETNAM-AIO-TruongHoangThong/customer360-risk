@@ -1,0 +1,20 @@
+# Copy to terraform.tfvars (gitignored) and customize for your Dokploy instance.
+# Export credentials before running terraform:
+#   export DOKPLOY_URL="https://dokploy.example.com"
+#   export DOKPLOY_API_KEY="your-api-key"
+
+project_name = "customer360-risk-seatunnel"
+git_branch   = "seatunnel-architecture"
+
+# Optional Traefik domains (leave empty to deploy without domains first).
+# For custom domains with TLS: keep https_enabled = true and certificate_type = "letsencrypt".
+# For free *.sslip.io domains: set https_enabled = false and certificate_type = "none".
+airflow_domain   = ""
+metabase_domain  = ""
+https_enabled    = true
+certificate_type = "letsencrypt"
+
+# Apache SeaTunnel 3.1.0 image & DockerOperator settings
+seatunnel_image = "customer360-seatunnel:3.1.0"
+# Set to Dokploy's cloned compose directory on the host if mounting dbt/ into DockerOperator:
+# host_project_dir = "/etc/dokploy/compose/customer360-risk-seatunnel-stack/code"
