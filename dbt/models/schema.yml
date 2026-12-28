@@ -2,8 +2,12 @@ version: 2
 
 models:
   - name: dim_customer
-    description: "Customer dimension table"
+    description: "Customer dimension table (deduplicated and cleansed)."
     columns:
+      - name: customer_key
+        tests:
+          - unique
+          - not_null
       - name: customer_id
         tests:
           - unique
@@ -13,7 +17,7 @@ models:
           - not_null
 
   - name: fact_transactions
-    description: "Transaction fact table"
+    description: "Incremental transaction fact table with customer running metrics."
     columns:
       - name: transaction_id
         tests:
@@ -25,24 +29,64 @@ models:
           - relationships:
               to: ref('dim_customer')
               field: customer_id
+      - name: amount
+        tests:
+          - not_null
 
   - name: dim_credit
-    description: "Credit scores dimension table"
+    description: "Credit bureau dimension table with DTI and utilization risk levels."
     columns:
       - name: customer_id
         tests:
           - unique
           - not_null
+          - relationships:
+              to: ref('dim_customer')
+              field: customer_id
       - name: credit_score
         tests:
-          - accepted_values:
-              values: [] # Can't easily bound test without custom generic test, but we can do not null
           - not_null
+      - name: credit_rating
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Excellent', 'Very Good', 'Good', 'Fair', 'Poor']
 
   - name: customer_360
-    description: "Final analytical view combining customer, transactions, and credit with risk scoring"
+    description: "Internal analytical Customer 360 table with risk scoring (contains PII; restricted from BI)."
+    columns:
+      - name: customer_key
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+      - name: risk_score
+        tests:
+          - not_null
+      - name: risk_category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
+
+  - name: v_customer_360_masked
+    description: "PII-masked Customer 360 view exposed to bi_readonly for Metabase dashboards."
     columns:
       - name: customer_id
         tests:
           - unique
           - not_null
+      - name: risk_category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
+
+  - name: v_customer_risk_summary
+    description: "Aggregated KPI summary by risk category."
+
+  - name: v_monthly_transaction_trends
+    description: "24-month rolling transaction volume and fraud trend."

@@ -1,5 +1,5 @@
 name: 'customer360'
-version: '1.0.0'
+version: '2.0.0'
 config-version: 2
 
 profile: 'customer360_postgres'
@@ -17,14 +17,18 @@ clean-targets:
 
 models:
   customer360:
-    # Staging models materialize as views
     staging:
+      +schema: staging
       +materialized: view
-    
-    # Warehouse models materialize as tables (dim/fact)
     warehouse:
+      +schema: warehouse
       +materialized: table
-      
-    # Analytics models (customer360) materialize as tables
     analytics:
+      +schema: analytics
       +materialized: table
+      +grants:
+        select: ['bi_readonly']
+
+snapshots:
+  customer360:
+    +target_schema: snapshots

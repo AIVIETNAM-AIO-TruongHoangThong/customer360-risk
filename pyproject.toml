@@ -1,26 +1,46 @@
 [project]
 name = "customer360-risk"
-version = "0.1.0"
-description = "Customer 360 Risk Scoring Pipeline"
+version = "0.2.0"
+description = "Well-Architected Customer 360 & Risk Scoring ELT Pipeline (Spark + Airflow + dbt + PostgreSQL)"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11, <3.13"
 dependencies = [
-    "faker>=20.1.0",
-    "pandas>=1.5.3",
-    "numpy<2.0.0",
-    "psycopg2-binary==2.9.9",
-    "sqlalchemy==1.4.49",
-    "apache-airflow-providers-apache-spark==4.4.0",
-    "pyspark==4.0.1",
-    "dbt-core>=1.7.0",
-    "dbt-postgres>=1.7.0",
+    "faker>=24.0.0",
+    "pandas>=2.1.0",
+    "numpy>=1.26.0,<2.0.0",
+    "psycopg2-binary>=2.9.9",
+    "pyspark==3.5.1",
+    "apache-airflow-providers-apache-spark>=4.9.0,<5.0.0",
+    "apache-airflow-providers-postgres>=5.12.0,<6.0.0",
+    "dbt-core>=1.8.0,<2.0.0",
+    "dbt-postgres>=1.8.0,<2.0.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
-    "chispa>=0.9.2",
+    "pytest-cov>=5.0.0",
+    "chispa>=0.9.4",
     "pytest-env>=1.1.1",
-    "black>=24.0.0",
-    "ruff>=0.1.0",
+    "ruff>=0.8.0",
+    "sqlfluff>=3.2.0",
+    "sqlfluff-templater-dbt>=3.2.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["E501"]
+
+[tool.sqlfluff.core]
+dialect = "postgres"
+templater = "jinja"
+max_line_length = 120
+exclude_rules = "AM04,LT05,RF04,ST06"

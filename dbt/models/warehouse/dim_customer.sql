@@ -7,13 +7,12 @@ with customers as (
 )
 
 select
-    -- We can use a hash for surrogate key in dbt
     md5(customer_id) as customer_key,
     customer_id,
     name,
     date_of_birth,
-    extract(year from age(current_date, date_of_birth)) as age,
-    address || ', ' || city || ', ' || state || ', ' || zip_code as full_address,
+    extract(year from age(current_date, date_of_birth))::integer as age,
+    concat_ws(', ', address, city, state, zip_code) as full_address,
     city,
     state,
     zip_code,
@@ -31,12 +30,10 @@ select
     employment_status,
     marital_status,
     customer_since,
-    current_date - customer_since as customer_tenure_days,
-    case
-        when email is not null and name is not null and customer_id is not null then true
-        else false
-    end as is_complete_record,
+    (current_date - customer_since)::integer as customer_tenure_days,
+    (email is not null and name is not null and customer_id is not null) as is_complete_record,
     true as is_active,
+    ingestion_timestamp,
     current_timestamp as created_at,
     current_timestamp as updated_at
 from customers

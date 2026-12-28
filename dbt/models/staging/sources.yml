@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: staging
+    description: "Clean raw tables loaded idempotently by PySpark ingestion (staging schema)."
+    loaded_at_field: ingestion_timestamp
+    freshness:
+      warn_after: { count: 24, period: hour }
+      error_after: { count: 48, period: hour }
+    tables:
+      - name: customers
+        description: "Raw customer demographics loaded from CSV batches."
+      - name: transactions
+        description: "Raw customer transactions loaded from CSV batches."
+      - name: credit_scores
+        description: "Raw credit bureau records loaded from CSV batches."
+
+  - name: quarantine
+    schema: staging_quarantine
+    description: "Quarantined dirty records routed by Spark Ingestion DLQ."
+    tables:
+      - name: customers_dlq
+      - name: transactions_dlq
+      - name: credit_scores_dlq

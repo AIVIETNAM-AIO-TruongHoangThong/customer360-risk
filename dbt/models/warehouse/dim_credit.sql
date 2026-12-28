@@ -7,7 +7,11 @@ with credit as (
 ),
 
 customers as (
-    select customer_id, customer_key, annual_income from {{ ref('dim_customer') }}
+    select
+        customer_id,
+        customer_key,
+        annual_income
+    from {{ ref('dim_customer') }}
 )
 
 select
@@ -32,11 +36,9 @@ select
         when cr.credit_utilization > 0.5 then 'Medium'
         else 'Low'
     end as utilization_risk_level,
-    case
-        when (cr.total_debt / nullif(c.annual_income, 0)) > 0.4 then true
-        else false
-    end as high_debt_burden,
+    coalesce((cr.total_debt / nullif(c.annual_income, 0)) > 0.4, false) as high_debt_burden,
+    cr.ingestion_timestamp,
     current_timestamp as created_at,
     current_timestamp as updated_at
-from credit cr
-left join customers c on cr.customer_id = c.customer_id
+from credit as cr
+inner join customers as c on cr.customer_id = c.customer_id

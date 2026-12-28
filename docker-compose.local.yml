@@ -1,56 +1,81 @@
+x-airflow-common: &airflow-common
+  build: .
+  image: customer360-airflow:latest
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/airflow_meta
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?AIRFLOW_FERNET_KEY is required}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?AIRFLOW_WEBSERVER_SECRET_KEY is required}
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
+    JAVA_HOME: '/usr/lib/jvm/default-java'
+    # Pipeline paths (consistent across Airflow and Spark containers)
+    AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
+    AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
+    AIRFLOW_DBT_DIR: '/opt/airflow/dbt'
+    # Least-privilege credentials injected via environment
+    POSTGRES_HOST: 'postgres'
+    POSTGRES_PORT: '5432'
+    POSTGRES_DB: ${POSTGRES_DB:-customer360_dw}
+    ETL_WRITER_USER: ${ETL_WRITER_USER:-etl_writer}
+    ETL_WRITER_PASSWORD: ${ETL_WRITER_PASSWORD:?ETL_WRITER_PASSWORD is required}
+    DBT_HOST: 'postgres'
+    DBT_PORT: '5432'
+    DBT_DBNAME: ${POSTGRES_DB:-customer360_dw}
+    DBT_USER: ${DBT_RUNNER_USER:-dbt_runner}
+    DBT_PASSWORD: ${DBT_RUNNER_PASSWORD:?DBT_RUNNER_PASSWORD is required}
+    AIRFLOW_CONN_SPARK_DEFAULT: 'spark://spark-master:7077'
+    AIRFLOW_CONN_POSTGRES_DEFAULT: postgresql://${DBT_RUNNER_USER:-dbt_runner}:${DBT_RUNNER_PASSWORD:?DBT_RUNNER_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-customer360_dw}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./spark_jobs:/opt/airflow/spark_jobs
+    - ./dbt:/opt/airflow/dbt
+    - ./data:/opt/airflow/data
+    - ./scripts:/opt/airflow/scripts
+    - ./tests:/opt/airflow/tests
+    - airflow_logs:/opt/airflow/logs
+    - airflow_plugins:/opt/airflow/plugins
+  networks:
+    - customer360-network
+
 services:
-  # PostgreSQL Database (Data Warehouse)
+  # PostgreSQL 15 Hosting Isolated Logical DBs (customer360_dw, airflow_meta, metabase_meta)
   postgres:
-    image: postgres:15
+    image: postgres:15-alpine
     container_name: customer360-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: customer360_dw
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-customer360_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      ETL_WRITER_PASSWORD: ${ETL_WRITER_PASSWORD:?ETL_WRITER_PASSWORD is required}
+      DBT_RUNNER_PASSWORD: ${DBT_RUNNER_PASSWORD:?DBT_RUNNER_PASSWORD is required}
+      BI_READONLY_PASSWORD: ${BI_READONLY_PASSWORD:?BI_READONLY_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./sql:/docker-entrypoint-initdb.d
+      - ./sql:/docker-entrypoint-initdb.d:ro
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     networks:
       - customer360-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d customer360_dw"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-customer360_dw}"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 30s
+      start_period: 20s
 
-  # Apache Airflow Webserver
   airflow-webserver:
-    build: .
-    image: customer360-airflow:latest
+    <<: *airflow-common
     container_name: customer360-airflow-webserver
-    restart: unless-stopped
-    depends_on:
-      - postgres
-    environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/customer360_dw
-      AIRFLOW__CORE__FERNET_KEY: ''
-      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
-      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
-      AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
-      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
-      JAVA_HOME: '/usr/lib/jvm/default-java'
-      # Data pipeline paths
-      AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
-      AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
-    volumes:
-      - ./dags:/opt/airflow/dags
-      - ./spark_jobs:/opt/spark_jobs
-      - ./data:/opt/data
-      - ./scripts:/opt/airflow/scripts
-      - airflow_logs:/opt/airflow/logs
-      - airflow_plugins:/opt/airflow/plugins
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     command: webserver
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
@@ -58,36 +83,10 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
-    networks:
-      - customer360-network
 
-  # Apache Airflow Scheduler
   airflow-scheduler:
-    build: .
-    image: customer360-airflow:latest
+    <<: *airflow-common
     container_name: customer360-airflow-scheduler
-    restart: unless-stopped
-    depends_on:
-      - postgres
-    environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/customer360_dw
-      AIRFLOW__CORE__FERNET_KEY: ''
-      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
-      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
-      AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
-      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
-      JAVA_HOME: '/usr/lib/jvm/default-java'
-      # Data pipeline paths
-      AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
-      AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
-    volumes:
-      - ./dags:/opt/airflow/dags
-      - ./spark_jobs:/opt/spark_jobs
-      - ./data:/opt/data
-      - ./scripts:/opt/airflow/scripts
-      - airflow_logs:/opt/airflow/logs
-      - airflow_plugins:/opt/airflow/plugins
     command: scheduler
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
@@ -95,26 +94,19 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
-    networks:
-      - customer360-network
 
-  # Apache Spark Master
   spark-master:
-    image: apache/spark:4.0.1-scala2.13-java17-python3-r-ubuntu
+    image: apache/spark:3.5.1-python3
     container_name: customer360-spark-master
     restart: unless-stopped
     environment:
-      - SPARK_MODE=master
-      - SPARK_RPC_AUTHENTICATION_ENABLED=no
-      - SPARK_RPC_ENCRYPTION_ENABLED=no
-      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
-      - SPARK_SSL_ENABLED=no
+      SPARK_MODE: master
     volumes:
-      - ./spark_jobs:/opt/spark_jobs
-      - ./data:/opt/data
+      - ./spark_jobs:/opt/airflow/spark_jobs:ro
+      - ./data:/opt/airflow/data
     ports:
-      - "8081:8080"
-      - "7077:7077"
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:7077:7077"
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "0.0.0.0", "--port", "7077", "--webui-port", "8080"]
     networks:
       - customer360-network
@@ -123,47 +115,48 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 30s
 
-  # Apache Spark Worker
   spark-worker:
-    image: apache/spark:4.0.1-scala2.13-java17-python3-r-ubuntu
+    image: apache/spark:3.5.1-python3
     container_name: customer360-spark-worker
     restart: unless-stopped
     depends_on:
-      - spark-master
+      spark-master:
+        condition: service_healthy
     environment:
-      - SPARK_MODE=worker
-      - SPARK_MASTER_URL=spark://spark-master:7077
-      - SPARK_WORKER_MEMORY=2GB  # Reduced for local development
-      - SPARK_WORKER_CORES=1     # Single core for local dev
-      - SPARK_RPC_AUTHENTICATION_ENABLED=no
-      - SPARK_RPC_ENCRYPTION_ENABLED=no
-      - SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED=no
-      - SPARK_SSL_ENABLED=no
+      SPARK_MODE: worker
+      SPARK_MASTER_URL: spark://spark-master:7077
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-2G}
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-1}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-customer360_dw}
+      ETL_WRITER_USER: ${ETL_WRITER_USER:-etl_writer}
+      ETL_WRITER_PASSWORD: ${ETL_WRITER_PASSWORD:?ETL_WRITER_PASSWORD is required}
     volumes:
-      - ./spark_jobs:/opt/spark_jobs
-      - ./data:/opt/data
+      - ./spark_jobs:/opt/airflow/spark_jobs:ro
+      - ./data:/opt/airflow/data
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--memory", "2G", "--cores", "1"]
     networks:
       - customer360-network
 
-  # Metabase (Dashboard)
   metabase:
-    image: metabase/metabase:latest
+    image: metabase/metabase:v0.51.4
     container_name: customer360-metabase
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       MB_DB_TYPE: postgres
-      MB_DB_DBNAME: customer360_dw
+      MB_DB_DBNAME: ${MB_DB_DBNAME:-metabase_meta}
       MB_DB_PORT: 5432
-      MB_DB_USER: postgres
-      MB_DB_PASS: postgres
+      MB_DB_USER: ${POSTGRES_USER:-postgres}
+      MB_DB_PASS: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       MB_DB_HOST: postgres
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - metabase_data:/metabase-data
     networks:
@@ -174,7 +167,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
-
 
 volumes:
   postgres_data:

@@ -89,9 +89,7 @@ class Customer360DataGenerator:
             self.existing_customers[email] = customer
 
         self.customers_df = pd.DataFrame(customers)
-        self.customers_df["annual_income"] = self.customers_df["annual_income"].clip(
-            lower=15000
-        )
+        self.customers_df["annual_income"] = self.customers_df["annual_income"].clip(lower=15000)
 
         return self.customers_df
 
@@ -109,7 +107,7 @@ class Customer360DataGenerator:
             # Ensure at least 1 transaction per customer
             num_txns = max(1, num_txns)
 
-            for i in range(num_txns):
+            for _ in range(num_txns):
                 # Inject dirty data: 1% chance of orphaned transaction (non-existent customer)
                 txn_customer_id = customer_id
                 if random.random() < 0.01:
@@ -125,9 +123,7 @@ class Customer360DataGenerator:
                     "customer_id": txn_customer_id,
                     "transaction_type": np.random.choice(transaction_types),
                     "amount": amount,
-                    "timestamp": fake.date_time_between(
-                        start_date="-2y", end_date="now"
-                    ),
+                    "timestamp": fake.date_time_between(start_date="-2y", end_date="now"),
                     "merchant_name": fake.company(),
                     "merchant_category": np.random.choice(
                         [
@@ -153,9 +149,7 @@ class Customer360DataGenerator:
         self.transactions_df["is_weekend"] = (
             pd.to_datetime(self.transactions_df["timestamp"]).dt.weekday >= 5
         )
-        self.transactions_df["hour"] = pd.to_datetime(
-            self.transactions_df["timestamp"]
-        ).dt.hour
+        self.transactions_df["hour"] = pd.to_datetime(self.transactions_df["timestamp"]).dt.hour
         self.transactions_df["is_fraud"] = np.random.choice(
             [True, False], size=len(self.transactions_df), p=[0.002, 0.998]
         )
@@ -244,15 +238,13 @@ class Customer360DataGenerator:
             customer_id = customer["customer_id"]
             num_new_txns = np.random.poisson(additional_transactions_per_customer)
 
-            for i in range(num_new_txns):
+            for _ in range(num_new_txns):
                 transaction = {
                     "transaction_id": str(uuid.uuid4()),
                     "customer_id": customer_id,
                     "transaction_type": np.random.choice(transaction_types),
                     "amount": round(np.random.exponential(150), 2),
-                    "timestamp": fake.date_time_between(
-                        start_date="-30d", end_date="now"
-                    ),
+                    "timestamp": fake.date_time_between(start_date="-30d", end_date="now"),
                     "merchant_name": fake.company(),
                     "merchant_category": np.random.choice(
                         [
@@ -280,9 +272,7 @@ class Customer360DataGenerator:
             new_transactions_df["is_weekend"] = (
                 pd.to_datetime(new_transactions_df["timestamp"]).dt.weekday >= 5
             )
-            new_transactions_df["hour"] = pd.to_datetime(
-                new_transactions_df["timestamp"]
-            ).dt.hour
+            new_transactions_df["hour"] = pd.to_datetime(new_transactions_df["timestamp"]).dt.hour
             new_transactions_df["is_fraud"] = np.random.choice(
                 [True, False], size=len(new_transactions_df), p=[0.002, 0.998]
             )
@@ -302,9 +292,7 @@ class Customer360DataGenerator:
             )
 
         # 3. Add some new customers
-        new_customer_count = max(
-            1, int(len(self.customers_df) * 0.05)
-        )  # 5% new customers
+        new_customer_count = max(1, int(len(self.customers_df) * 0.05))  # 5% new customers
         for _ in range(new_customer_count):
             email = fake.email()
             if email not in self.existing_customers:
@@ -330,17 +318,15 @@ class Customer360DataGenerator:
                         ["Single", "Married", "Divorced", "Widowed"],
                         p=[0.4, 0.45, 0.1, 0.05],
                     ),
-                    "created_date": fake.date_between(
-                        start_date="-30d", end_date="today"
-                    ),
+                    "created_date": fake.date_between(start_date="-30d", end_date="today"),
                 }
 
                 # Add new customer
                 self.existing_customers[email] = customer
                 new_customer_df = pd.DataFrame([customer])
-                new_customer_df["annual_income"] = new_customer_df[
-                    "annual_income"
-                ].clip(lower=15000)
+                new_customer_df["annual_income"] = new_customer_df["annual_income"].clip(
+                    lower=15000
+                )
                 self.customers_df = pd.concat(
                     [self.customers_df, new_customer_df], ignore_index=True
                 )
@@ -362,15 +348,11 @@ class Customer360DataGenerator:
                         {
                             "customer_id": customer_id,
                             "credit_score": credit_score,
-                            "score_date": fake.date_between(
-                                start_date="-30d", end_date="today"
-                            ),
+                            "score_date": fake.date_between(start_date="-30d", end_date="today"),
                             "credit_history_length": np.random.randint(1, 20),
                             "number_of_accounts": np.random.randint(1, 15),
                             "total_debt": round(np.random.exponential(25000), 2),
-                            "credit_utilization": round(
-                                np.random.uniform(0.05, 0.85), 2
-                            ),
+                            "credit_utilization": round(np.random.uniform(0.05, 0.85), 2),
                         }
                     ]
                 )
@@ -381,9 +363,7 @@ class Customer360DataGenerator:
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate Customer 360 synthetic datasets"
-    )
+    parser = argparse.ArgumentParser(description="Generate Customer 360 synthetic datasets")
     parser.add_argument(
         "--customers", type=int, default=10000, help="Number of customers to generate"
     )
@@ -396,9 +376,7 @@ def main():
         default="./data/raw",
         help="Output directory for CSV files",
     )
-    parser.add_argument(
-        "--incremental", action="store_true", help="Simulate incremental data load"
-    )
+    parser.add_argument("--incremental", action="store_true", help="Simulate incremental data load")
 
     args = parser.parse_args()
 

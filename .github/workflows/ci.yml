@@ -2,44 +2,55 @@ name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
-  test:
+  lint-and-unit-tests:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
-        
-    - name: Install uv
-      run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Set up Java 17 (for PySpark)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
 
-    - name: Install dependencies
-      run: uv sync
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-    - name: Run Ruff Linter
-      run: uv run ruff check scripts/ spark_jobs/ dags/
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
 
-    - name: Run Black Formatter Check
-      run: uv run black --check scripts/ spark_jobs/ dags/
+      - name: Install dependencies
+        run: uv sync --frozen --dev
 
-    - name: Run PySpark Unit Tests
-      run: uv run pytest tests/ -v
+      - name: Run Ruff Linter
+        run: uv run ruff check scripts/ spark_jobs/ dags/ tests/
 
-  dbt-test:
+      - name: Run Ruff Format Check
+        run: uv run ruff format --check scripts/ spark_jobs/ dags/ tests/
+
+      - name: Run SQLFluff Linter
+        run: uv run sqlfluff lint dbt/models/ dbt/tests/
+
+      - name: Run PySpark Unit Tests
+        run: uv run pytest tests/ -v --cov=spark_jobs
+
+  dbt-integration-test:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15
+        image: postgres:15-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
           POSTGRES_DB: customer360_dw
         ports:
           - 5432:5432
@@ -50,18 +61,51 @@ jobs:
           --health-retries 5
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-    - name: Install uv
-      run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
 
-    - name: Install dependencies
-      run: uv sync
+      - name: Install dependencies
+        run: uv sync --frozen --dev
 
-    - name: Verify dbt Models compile
-      run: uv run dbt compile --project-dir dbt --profiles-dir dbt --target local
+      - name: Initialize DB Roles, Schemas & Seed Staging Sample
+        env:
+          PGPASSWORD: ci_postgres_password
+          POSTGRES_USER: postgres
+          POSTGRES_DB: customer360_dw
+          ETL_WRITER_PASSWORD: ci_etl_password
+          DBT_RUNNER_PASSWORD: ci_dbt_password
+          BI_READONLY_PASSWORD: ci_bi_password
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          psql -h localhost -U postgres -d customer360_dw -c "CREATE ROLE etl_writer LOGIN PASSWORD '${ETL_WRITER_PASSWORD}'; CREATE ROLE dbt_runner LOGIN PASSWORD '${DBT_RUNNER_PASSWORD}'; CREATE ROLE bi_readonly LOGIN PASSWORD '${BI_READONLY_PASSWORD}'; GRANT CONNECT ON DATABASE customer360_dw TO etl_writer, dbt_runner, bi_readonly;"
+          psql -h localhost -U postgres -d customer360_dw -f sql/01_init_schema.sql
+          psql -h localhost -U postgres -d customer360_dw -f sql/02_analytics_views.sql
+          psql -h localhost -U postgres -d customer360_dw -c "
+            INSERT INTO staging.customers (customer_id, name, date_of_birth, address, city, state, zip_code, phone, email, annual_income, job_title, employment_status, marital_status, created_date, _batch_id)
+            VALUES ('CUST-CI-001', 'Jane Doe', '1990-01-15', '123 Main', 'Austin', 'TX', '78701', '555-0100', 'jane@example.com', 95000, 'Engineer', 'Full-time', 'Single', '2022-01-01', '20250101');
+            INSERT INTO staging.transactions (transaction_id, customer_id, transaction_type, amount, timestamp, merchant_name, merchant_category, location_city, location_state, is_weekend, hour, is_online, is_fraud, _batch_id)
+            VALUES ('TXN-CI-001', 'CUST-CI-001', 'purchase', 150.0, CURRENT_TIMESTAMP, 'Acme', 'Retail', 'Austin', 'TX', false, 14, true, false, '20250101');
+            INSERT INTO staging.credit_scores (customer_id, credit_score, score_date, credit_history_length, number_of_accounts, total_debt, credit_utilization, _batch_id)
+            VALUES ('CUST-CI-001', 760, CURRENT_DATE, 8, 5, 12000, 0.22, '20250101');
+          "
+
+      - name: Run dbt deps, build & snapshot
+        env:
+          DBT_HOST: localhost
+          DBT_PORT: "5432"
+          DBT_DBNAME: customer360_dw
+          DBT_USER: dbt_runner
+          DBT_PASSWORD: ci_dbt_password
+        run: |
+          uv run dbt deps --project-dir dbt --profiles-dir dbt --target local
+          uv run dbt build --project-dir dbt --profiles-dir dbt --target local
+          uv run dbt snapshot --project-dir dbt --profiles-dir dbt --target local
