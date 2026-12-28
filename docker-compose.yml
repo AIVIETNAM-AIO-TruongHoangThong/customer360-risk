@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: docker/seatunnel/Dockerfile
-    image: customer360-seatunnel:2.3.13
+    image: customer360-seatunnel:3.1.0
     profiles: ["build-only"]
 
   postgres:
@@ -51,7 +51,7 @@ services:
       HOST_PROJECT_DIR: '${PWD}'
       CUSTOMER360_DATA_VOLUME: 'customer360_data'
       CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
-      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:3.1.0'
     volumes:
       - ./dags:/opt/airflow/dags
       - customer360_data:/opt/airflow/data
@@ -94,7 +94,7 @@ services:
       HOST_PROJECT_DIR: '${PWD}'
       CUSTOMER360_DATA_VOLUME: 'customer360_data'
       CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
-      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:3.1.0'
     volumes:
       - ./dags:/opt/airflow/dags
       - customer360_data:/opt/airflow/data

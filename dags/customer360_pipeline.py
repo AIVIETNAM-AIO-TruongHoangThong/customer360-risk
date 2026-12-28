@@ -68,7 +68,7 @@ default_args = {
 DATA_VOLUME = os.environ.get("CUSTOMER360_DATA_VOLUME", "customer360_data")
 HOST_PROJECT_DIR = os.environ.get("HOST_PROJECT_DIR", "")
 DOCKER_NETWORK = os.environ.get("CUSTOMER360_DOCKER_NETWORK", "customer360-network")
-SEATUNNEL_IMAGE = os.environ.get("SEATUNNEL_IMAGE", "customer360-seatunnel:2.3.13")
+SEATUNNEL_IMAGE = os.environ.get("SEATUNNEL_IMAGE", "customer360-seatunnel:3.1.0")
 
 
 def _seatunnel_mounts() -> list[Mount]:
@@ -104,7 +104,7 @@ def _dbt_mounts() -> list[Mount]:
 with DAG(
     "customer360_risk_pipeline",
     default_args=default_args,
-    description="Customer 360 ELT Pipeline (Apache SeaTunnel 2.3.13 + dbt)",
+    description="Customer 360 ELT Pipeline (Apache SeaTunnel 3.1.0 + dbt)",
     schedule_interval="@daily",
     max_active_runs=1,
     tags=["customer360", "risk-scoring", "elt", "seatunnel", "dbt"],
@@ -116,7 +116,7 @@ with DAG(
             python_callable=generate_synthetic_data,
         )
 
-    # 2. Extract and Load (EL) using Apache SeaTunnel 2.3.13 (Zeta Local Engine: -m local)
+    # 2. Extract and Load (EL) using Apache SeaTunnel 3.1.0 (Zeta Local Engine: -m local)
     with TaskGroup("extract_and_load") as el_group:
         seatunnel_customers_task = DockerOperator(
             task_id="seatunnel_ingest_customers",

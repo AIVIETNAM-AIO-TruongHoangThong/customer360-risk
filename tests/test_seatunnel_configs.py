@@ -1,4 +1,4 @@
-"""Unit tests validating Apache SeaTunnel 2.3.13 job configs, CSV schema order, and DAG setup."""
+"""Unit tests validating Apache SeaTunnel 3.1.0 job configs, CSV schema order, and DAG setup."""
 
 import re
 from pathlib import Path
@@ -60,11 +60,11 @@ def test_seatunnel_dockerfile_and_dag_command():
     st_dockerfile = (ROOT / "docker" / "seatunnel" / "Dockerfile").read_text(
         encoding="utf-8"
     )
-    assert "apache/seatunnel:2.3.13" in st_dockerfile
+    assert "apache/seatunnel:3.1.0" in st_dockerfile
     assert "postgresql-" in st_dockerfile
-    assert "install-plugin.sh 2.3.13" in st_dockerfile
+    assert "install-plugin.sh 3.1.0" in st_dockerfile
 
     dag_text = (ROOT / "dags" / "customer360_pipeline.py").read_text(encoding="utf-8")
     assert "-m local" in dag_text
     assert "-e local" not in dag_text
-    assert "customer360-seatunnel:2.3.13" in dag_text
+    assert "customer360-seatunnel:3.1.0" in dag_text

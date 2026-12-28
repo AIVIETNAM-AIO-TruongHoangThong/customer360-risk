@@ -1,11 +1,11 @@
 services:
-  # Custom Apache SeaTunnel 2.3.13 image with PostgreSQL JDBC driver & connectors
+  # Custom Apache SeaTunnel 3.1.0 image with PostgreSQL JDBC driver & connectors
   # Build once before running DAG: docker compose -f docker-compose.local.yml --profile build-only build seatunnel
   seatunnel:
     build:
       context: .
       dockerfile: docker/seatunnel/Dockerfile
-    image: customer360-seatunnel:2.3.13
+    image: customer360-seatunnel:3.1.0
     profiles: ["build-only"]
 
   # PostgreSQL Database (Data Warehouse)
@@ -55,7 +55,7 @@ services:
       HOST_PROJECT_DIR: '${PWD}'
       CUSTOMER360_DATA_VOLUME: 'customer360_data'
       CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
-      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:3.1.0'
     volumes:
       - ./dags:/opt/airflow/dags
       - customer360_data:/opt/airflow/data
@@ -99,7 +99,7 @@ services:
       HOST_PROJECT_DIR: '${PWD}'
       CUSTOMER360_DATA_VOLUME: 'customer360_data'
       CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
-      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:3.1.0'
     volumes:
       - ./dags:/opt/airflow/dags
       - customer360_data:/opt/airflow/data
