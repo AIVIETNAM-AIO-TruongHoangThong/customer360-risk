@@ -1,0 +1,28 @@
+# Copy to terraform.tfvars (gitignored) and customize for your Dokploy instance.
+# Export credentials before running terraform:
+#   export DOKPLOY_URL="https://dokploy.example.com"
+#   export DOKPLOY_API_KEY="your-api-key"
+
+project_name = "customer360-risk"
+git_branch   = "main"
+
+# Optional Traefik domains (leave empty to deploy without domains first).
+# For custom domains with TLS: keep https_enabled = true and certificate_type = "letsencrypt".
+# For free *.sslip.io domains: set https_enabled = false and certificate_type = "none".
+airflow_domain   = ""
+metabase_domain  = ""
+https_enabled    = true
+certificate_type = "letsencrypt"
+
+# Resource sizing
+spark_worker_memory = "2G"
+spark_worker_cores  = "1"
+
+# Leave password variables unset/commented to auto-generate strong secrets via random_password,
+# or supply explicit values via TF_VAR_* environment variables.
+# postgres_password            = ""
+# etl_writer_password          = ""
+# dbt_runner_password          = ""
+# bi_readonly_password         = ""
+# airflow_fernet_key           = ""
+# airflow_webserver_secret_key = ""

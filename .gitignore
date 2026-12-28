@@ -202,3 +202,11 @@ metabase.log
 dbt/target/
 dbt/dbt_packages/
 dbt/logs/
+
+# Terraform state & local secrets
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.*
+terraform/*.tfvars
+!terraform/terraform.tfvars.example
+terraform/backend.tf

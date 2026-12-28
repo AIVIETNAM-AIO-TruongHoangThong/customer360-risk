@@ -1,7 +1,8 @@
 # Makefile for Customer 360 Risk Scoring Project
 
 .PHONY: help install test lint format sql-lint quality data data-small data-large \
-        clean-data docker-up docker-down docker-logs dbt-build dbt-test clean
+        clean-data docker-up docker-down docker-logs dbt-build dbt-test \
+        tf-init tf-fmt tf-validate tf-plan clean
 
 help:
 	@echo "Customer 360 Risk Scoring Project - Available Commands"
@@ -68,6 +69,21 @@ dbt-build:
 dbt-test:
 	docker compose -f docker-compose.local.yml exec airflow-webserver \
 		dbt test --project-dir /opt/airflow/dbt --profiles-dir /opt/airflow/dbt
+
+# Terraform IaC targets (Dokploy)
+tf-init:
+	terraform -chdir=terraform init
+
+tf-fmt:
+	terraform -chdir=terraform fmt -recursive
+
+tf-validate:
+	terraform -chdir=terraform fmt -check -recursive && \
+	terraform -chdir=terraform init -backend=false && \
+	terraform -chdir=terraform validate
+
+tf-plan:
+	terraform -chdir=terraform plan
 
 clean:
 	find . -type f -name "*.pyc" -delete
