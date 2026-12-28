@@ -17,14 +17,14 @@ clean-targets:
 
 models:
   customer360:
-    # Staging models materialize as views
     staging:
+      +schema: staging
       +materialized: view
-    
-    # Warehouse models materialize as tables (dim/fact)
+
     warehouse:
+      +schema: warehouse
       +materialized: table
-      
-    # Analytics models (customer360) materialize as tables
+
     analytics:
+      +schema: analytics
       +materialized: table

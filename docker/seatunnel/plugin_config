@@ -1,0 +1,4 @@
+--seatunnel-connectors--
+connector-file-local
+connector-jdbc
+--end--

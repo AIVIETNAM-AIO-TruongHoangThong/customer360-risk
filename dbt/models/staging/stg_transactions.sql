@@ -1,5 +1,12 @@
 with source as (
-    select * from staging.transactions
+    select
+        *,
+        row_number() over (
+            partition by transaction_id
+            order by ingestion_timestamp desc
+        ) as _rn
+    from staging.transactions
+    where transaction_id is not null and amount > 0
 )
 select
     transaction_id,
@@ -17,3 +24,4 @@ select
     is_fraud,
     ingestion_timestamp
 from source
+where _rn = 1

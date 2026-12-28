@@ -45,4 +45,4 @@ select
     e.is_high_value,
     current_timestamp as created_at
 from enriched e
-left join customers c on e.customer_id = c.customer_id
+inner join customers c on e.customer_id = c.customer_id

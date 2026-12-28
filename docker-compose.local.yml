@@ -1,4 +1,13 @@
 services:
+  # Custom Apache SeaTunnel 2.3.13 image with PostgreSQL JDBC driver & connectors
+  # Build once before running DAG: docker compose -f docker-compose.local.yml --profile build-only build seatunnel
+  seatunnel:
+    build:
+      context: .
+      dockerfile: docker/seatunnel/Dockerfile
+    image: customer360-seatunnel:2.3.13
+    profiles: ["build-only"]
+
   # PostgreSQL Database (Data Warehouse)
   postgres:
     image: postgres:15
@@ -30,7 +39,8 @@ services:
     restart: unless-stopped
     user: root
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/customer360_dw
@@ -39,13 +49,16 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
       AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
-      JAVA_HOME: '/usr/lib/jvm/default-java'
-      # Data pipeline paths
+      AIRFLOW_CONN_POSTGRES_DEFAULT: postgresql://postgres:postgres@postgres:5432/customer360_dw
       AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
       AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
+      HOST_PROJECT_DIR: '${PWD}'
+      CUSTOMER360_DATA_VOLUME: 'customer360_data'
+      CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
     volumes:
       - ./dags:/opt/airflow/dags
-      - ./data:/opt/data
+      - customer360_data:/opt/airflow/data
       - ./scripts:/opt/airflow/scripts
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
@@ -70,7 +83,8 @@ services:
     restart: unless-stopped
     user: root
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/customer360_dw
@@ -79,13 +93,16 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
       AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
-      JAVA_HOME: '/usr/lib/jvm/default-java'
-      # Data pipeline paths
+      AIRFLOW_CONN_POSTGRES_DEFAULT: postgresql://postgres:postgres@postgres:5432/customer360_dw
       AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
       AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
+      HOST_PROJECT_DIR: '${PWD}'
+      CUSTOMER360_DATA_VOLUME: 'customer360_data'
+      CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
     volumes:
       - ./dags:/opt/airflow/dags
-      - ./data:/opt/data
+      - customer360_data:/opt/airflow/data
       - ./scripts:/opt/airflow/scripts
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
@@ -100,15 +117,14 @@ services:
     networks:
       - customer360-network
 
-
-
   # Metabase (Dashboard)
   metabase:
     image: metabase/metabase:latest
     container_name: customer360-metabase
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       MB_DB_TYPE: postgres
       MB_DB_DBNAME: customer360_dw
@@ -129,13 +145,15 @@ services:
       retries: 3
       start_period: 120s
 
-
 volumes:
   postgres_data:
+  customer360_data:
+    name: customer360_data
   airflow_logs:
   airflow_plugins:
   metabase_data:
 
 networks:
   customer360-network:
+    name: customer360-network
     driver: bridge

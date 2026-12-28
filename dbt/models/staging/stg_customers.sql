@@ -1,5 +1,12 @@
 with source as (
-    select * from staging.customers
+    select
+        *,
+        row_number() over (
+            partition by customer_id
+            order by ingestion_timestamp desc, created_date desc
+        ) as _rn
+    from staging.customers
+    where customer_id is not null and email is not null
 )
 select
     customer_id,
@@ -18,3 +25,4 @@ select
     created_date as customer_since,
     ingestion_timestamp
 from source
+where _rn = 1

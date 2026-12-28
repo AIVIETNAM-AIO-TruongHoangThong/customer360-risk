@@ -1,5 +1,11 @@
 services:
-  # PostgreSQL Database (Data Warehouse) - Deployed on Master Node
+  seatunnel:
+    build:
+      context: .
+      dockerfile: docker/seatunnel/Dockerfile
+    image: customer360-seatunnel:2.3.13
+    profiles: ["build-only"]
+
   postgres:
     image: postgres:15
     container_name: customer360-postgres
@@ -21,24 +27,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager  # Run on master node
-      resources:
-        limits:
-          memory: 2GB  # Leave 2GB for system on 4GB master
-          cpus: '0.8'  # 80% of 1 vCPU
-        reservations:
-          memory: 1GB
-          cpus: '0.5'
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
-        window: 120s
 
-  # Apache Airflow Webserver - Master Node
   airflow-webserver:
     build: .
     image: customer360-airflow:latest
@@ -46,7 +35,8 @@ services:
     restart: unless-stopped
     user: root
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/customer360_dw
@@ -55,13 +45,16 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
       AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
-      JAVA_HOME: '/usr/lib/jvm/default-java'
-      # Data pipeline paths
+      AIRFLOW_CONN_POSTGRES_DEFAULT: postgresql://postgres:postgres@postgres:5432/customer360_dw
       AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
       AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
+      HOST_PROJECT_DIR: '${PWD}'
+      CUSTOMER360_DATA_VOLUME: 'customer360_data'
+      CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
     volumes:
       - ./dags:/opt/airflow/dags
-      - ./data:/opt/data
+      - customer360_data:/opt/airflow/data
       - ./scripts:/opt/airflow/scripts
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
@@ -77,23 +70,7 @@ services:
       start_period: 60s
     networks:
       - customer360-network
-    deploy:
-      placement:
-        constraints:
-          - node.role == manager
-      resources:
-        limits:
-          memory: 1GB  # Leave room for PostgreSQL
-          cpus: '0.5'
-        reservations:
-          memory: 512MB
-          cpus: '0.25'
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
 
-  # Apache Airflow Scheduler - Worker Node
   airflow-scheduler:
     build: .
     image: customer360-airflow:latest
@@ -101,7 +78,8 @@ services:
     restart: unless-stopped
     user: root
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:postgres@postgres:5432/customer360_dw
@@ -110,13 +88,16 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
       AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
-      JAVA_HOME: '/usr/lib/jvm/default-java'
-      # Data pipeline paths
+      AIRFLOW_CONN_POSTGRES_DEFAULT: postgresql://postgres:postgres@postgres:5432/customer360_dw
       AIRFLOW_SCRIPTS_DIR: '/opt/airflow/scripts'
       AIRFLOW_DATA_DIR: '/opt/airflow/data/raw'
+      HOST_PROJECT_DIR: '${PWD}'
+      CUSTOMER360_DATA_VOLUME: 'customer360_data'
+      CUSTOMER360_DOCKER_NETWORK: 'customer360-network'
+      SEATUNNEL_IMAGE: 'customer360-seatunnel:2.3.13'
     volumes:
       - ./dags:/opt/airflow/dags
-      - ./data:/opt/data
+      - customer360_data:/opt/airflow/data
       - ./scripts:/opt/airflow/scripts
       - airflow_logs:/opt/airflow/logs
       - airflow_plugins:/opt/airflow/plugins
@@ -130,31 +111,14 @@ services:
       start_period: 60s
     networks:
       - customer360-network
-    deploy:
-      placement:
-        constraints:
-          - node.role == worker  # Run on worker nodes
-      resources:
-        limits:
-          memory: 2GB  # More memory for scheduler on worker
-          cpus: '1.0'
-        reservations:
-          memory: 1GB
-          cpus: '0.5'
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
 
-
-
-  # Metabase (Dashboard) - Worker Node
   metabase:
     image: metabase/metabase:latest
     container_name: customer360-metabase
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       MB_DB_TYPE: postgres
       MB_DB_DBNAME: customer360_dw
@@ -174,34 +138,16 @@ services:
       timeout: 10s
       retries: 3
       start_period: 120s
-    deploy:
-      placement:
-        constraints:
-          - node.role == worker
-      resources:
-        limits:
-          memory: 2GB  # Metabase needs decent memory
-          cpus: '0.8'
-        reservations:
-          memory: 1GB
-          cpus: '0.5'
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
-
 
 volumes:
   postgres_data:
-    driver: local
+  customer360_data:
+    name: customer360_data
   airflow_logs:
-    driver: local
   airflow_plugins:
-    driver: local
   metabase_data:
-    driver: local
 
 networks:
   customer360-network:
-    driver: overlay
-    attachable: true
+    name: customer360-network
+    driver: bridge

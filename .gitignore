@@ -197,3 +197,8 @@ logs/
 # Metabase
 metabase.db/
 metabase.log
+
+# dbt generated artifacts
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/

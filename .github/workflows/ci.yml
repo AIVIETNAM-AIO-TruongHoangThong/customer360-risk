@@ -2,35 +2,37 @@ name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main", "seatunnel-architecture"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main", "seatunnel-architecture"]
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
-        
-    - name: Install uv
-      run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-    - name: Install dependencies
-      run: uv sync
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
 
-    - name: Run Ruff Linter
-      run: uv run ruff check scripts/ spark_jobs/ dags/
+      - name: Install dependencies
+        run: uv sync --dev
 
-    - name: Run Black Formatter Check
-      run: uv run black --check scripts/ spark_jobs/ dags/
+      - name: Run Ruff Linter
+        run: uv run ruff check scripts/ dags/ tests/
 
-    - name: Run PySpark Unit Tests
-      run: uv run pytest tests/ -v
+      - name: Run Ruff Format Check
+        run: uv run ruff format --check scripts/ dags/ tests/
+
+      - name: Run Unit Tests
+        run: uv run pytest tests/ -v
 
   dbt-test:
     runs-on: ubuntu-latest
@@ -50,18 +52,20 @@ jobs:
           --health-retries 5
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-    - name: Install uv
-      run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
 
-    - name: Install dependencies
-      run: uv sync
+      - name: Install dependencies
+        run: uv sync --dev
 
-    - name: Verify dbt Models compile
-      run: uv run dbt compile --project-dir dbt --profiles-dir dbt --target local
+      - name: Verify dbt Models compile
+        run: uv run dbt compile --project-dir dbt --profiles-dir dbt --target local

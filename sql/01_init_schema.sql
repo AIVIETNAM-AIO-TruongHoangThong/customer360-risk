@@ -7,15 +7,15 @@ SET search_path TO staging,
   public;
 DROP TABLE IF EXISTS staging.customers CASCADE;
 CREATE TABLE staging.customers (
-  customer_id UUID PRIMARY KEY,
+  customer_id VARCHAR(64) NOT NULL,
   name VARCHAR(255) NOT NULL,
   date_of_birth DATE,
   address TEXT,
   city VARCHAR(100),
   state VARCHAR(50),
-  zip_code VARCHAR(10),
-  phone VARCHAR(20),
-  email VARCHAR(255) UNIQUE NOT NULL,
+  zip_code VARCHAR(20),
+  phone VARCHAR(30),
+  email VARCHAR(255) NOT NULL,
   annual_income DECIMAL(12, 2),
   job_title VARCHAR(255),
   employment_status VARCHAR(50),
@@ -25,8 +25,8 @@ CREATE TABLE staging.customers (
 );
 DROP TABLE IF EXISTS staging.transactions CASCADE;
 CREATE TABLE staging.transactions (
-  transaction_id UUID PRIMARY KEY,
-  customer_id UUID NOT NULL,
+  transaction_id VARCHAR(64) NOT NULL,
+  customer_id VARCHAR(64) NOT NULL,
   transaction_type VARCHAR(50),
   amount DECIMAL(12, 2),
   timestamp TIMESTAMP,
@@ -42,7 +42,7 @@ CREATE TABLE staging.transactions (
 );
 DROP TABLE IF EXISTS staging.credit_scores CASCADE;
 CREATE TABLE staging.credit_scores (
-  customer_id UUID PRIMARY KEY,
+  customer_id VARCHAR(64) NOT NULL,
   credit_score INTEGER CHECK (
     credit_score BETWEEN 300 AND 850
   ),

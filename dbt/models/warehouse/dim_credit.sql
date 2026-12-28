@@ -39,4 +39,4 @@ select
     current_timestamp as created_at,
     current_timestamp as updated_at
 from credit cr
-left join customers c on cr.customer_id = c.customer_id
+inner join customers c on cr.customer_id = c.customer_id
